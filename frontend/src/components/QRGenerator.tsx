@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { NETWORK } from "@/lib/constants";
 import { QRCodeSVG } from "qrcode.react";
 
 interface QRGeneratorProps {
@@ -13,8 +14,9 @@ export function QRGenerator({ contentHash, proofObjectId }: QRGeneratorProps) {
   const qrRef = useRef<SVGSVGElement>(null);
 
   // Tạo URL verify động theo hostname hiện tại
-  const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
-  const verifyUrl = `${baseUrl}/verify?hash=${encodeURIComponent(contentHash)}${
+  const [baseUrl, setBaseUrl] = useState("");
+  useEffect(() => setBaseUrl(window.location.origin), []);
+  const verifyUrl = `${baseUrl}/verify?network=${NETWORK}&hash=${encodeURIComponent(contentHash)}${
     proofObjectId ? `&proof=${encodeURIComponent(proofObjectId)}` : ""
   }`;
 
@@ -44,24 +46,38 @@ export function QRGenerator({ contentHash, proofObjectId }: QRGeneratorProps) {
       }
     };
 
-    img.src = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svgData)));
+    const url = URL.createObjectURL(
+      new Blob([svgData], { type: "image/svg+xml;charset=utf-8" }),
+    );
+    img.addEventListener("load", () => URL.revokeObjectURL(url), {
+      once: true,
+    });
+    img.addEventListener("error", () => URL.revokeObjectURL(url), {
+      once: true,
+    });
+    img.src = url;
   };
 
   return (
-    <div className="flex flex-col items-center gap-3 p-4 border rounded-xl bg-slate-50 dark:bg-slate-900">
-      <div className="p-3 bg-white rounded-lg shadow-sm">
-        <QRCodeSVG
-          ref={qrRef}
-          value={verifyUrl}
-          size={size}
-          level="H"
-          includeMargin={true}
-        />
+    <div className="w-full max-w-xs flex flex-col items-center gap-3 p-4 border rounded-xl bg-slate-50 dark:bg-slate-900">
+      <div className="max-w-full p-3 bg-white rounded-lg shadow-sm">
+        {baseUrl && (
+          <QRCodeSVG
+            className="max-w-full h-auto"
+            ref={qrRef}
+            value={verifyUrl}
+            size={size}
+            level="H"
+            marginSize={4}
+          />
+        )}
       </div>
 
       {/* Tùy chọn kích thước QR */}
-      <div className="flex items-center gap-2 text-xs">
-        <span className="font-medium text-slate-600 dark:text-slate-400">Size:</span>
+      <div className="flex items-center gap-2 text-xs print:hidden">
+        <span className="font-medium text-slate-600 dark:text-slate-400">
+          Size:
+        </span>
         <button
           type="button"
           onClick={() => setSize(120)}
@@ -88,7 +104,7 @@ export function QRGenerator({ contentHash, proofObjectId }: QRGeneratorProps) {
       <button
         type="button"
         onClick={handleDownloadPNG}
-        className="w-full text-xs font-medium py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-white rounded-md transition"
+        className="print:hidden w-full text-xs font-medium py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-white rounded-md transition"
       >
         Download QR (PNG)
       </button>

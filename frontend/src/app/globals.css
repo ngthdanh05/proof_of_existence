@@ -19,3 +19,9 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+@media print {
+  body * { visibility: hidden; }
+  .proof-certificate, .proof-certificate * { visibility: visible; }
+  .proof-certificate { position: absolute; inset: 0; max-width: none; margin: 0; box-shadow: none; color: black; background: white; }
+  .proof-certificate .print\:hidden, .proof-certificate .print\:hidden * { display: none !important; }
+}

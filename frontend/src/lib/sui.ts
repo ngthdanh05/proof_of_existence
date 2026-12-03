@@ -1,13 +1,7 @@
-import { getFullnodeUrl, SuiClient } from "@mysten/sui/client";
-import { NETWORK } from "./constants";
+import { SuiGrpcClient } from "@mysten/sui/grpc";
+import { NETWORK, GRPC_URL } from "./constants";
 
-export const suiClient = new SuiClient({
-  url: getFullnodeUrl(NETWORK),
+export const suiClient = new SuiGrpcClient({
+  network: NETWORK,
+  baseUrl: GRPC_URL || `https://fullnode.${NETWORK}.sui.io:443`,
 });
-
-export async function getProofObject(objectId: string) {
-  return await suiClient.getObject({
-    id: objectId,
-    options: { showContent: true, showOwner: true },
-  });
-}

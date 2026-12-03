@@ -1,7 +1,11 @@
-import { useSignAndExecuteTransaction, useSuiClient } from "@mysten/dapp-kit";
 import { Transaction } from "@mysten/sui/transactions";
-import { useState } from "react";
-import { PACKAGE_ID, REGISTRY_ID } from "@/lib/constants";
+import { useRef, useState } from "react";
+import { PACKAGE_ID, PACKAGE_ORIGINAL_ID, REGISTRY_ID } from "@/lib/constants";
+import { isObjectType } from "@/lib/proofs";
+import { normalizeHash, validateMetadata } from "@/lib/validation";
+import { TransactionPendingError } from "@/lib/transactions";
+import { ProofCreatedBcs } from "@/lib/bcs";
+import { useProofTransaction } from "./useProofTransaction";
 
 export interface CreateProofParams {
   contentHash: string;
@@ -13,68 +17,72 @@ export interface CreateProofParams {
 }
 
 export function useCreateProof() {
-  const suiClient = useSuiClient();
-  const { mutateAsync: signAndExecuteTransaction } = useSignAndExecuteTransaction();
+  const { execute } = useProofTransaction();
+  const busy = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const createProof = async (params: CreateProofParams) => {
+    if (busy.current)
+      throw new Error("A proof transaction is already in progress.");
+    busy.current = true;
     setLoading(true);
     setError(null);
-
     try {
+      const hash = normalizeHash(params.contentHash);
+      validateMetadata(params);
+      if (!/^[A-Za-z0-9_-]{43}$/.test(params.blobId))
+        throw new Error("Invalid Walrus Blob ID.");
       const tx = new Transaction();
-
-      // Gọi đúng module proof_of_existence::core::create_proof
       tx.moveCall({
         target: `${PACKAGE_ID}::core::create_proof`,
         arguments: [
-          tx.object(REGISTRY_ID),             // registry: &mut ProofRegistry
-          tx.pure.string(params.contentHash), // content_hash: String
-          tx.pure.string(params.blobId),      // blob_id: String
-          tx.pure.string(params.name),        // name: String
-          tx.pure.string(params.description), // description: String
-          tx.pure.string(params.location),    // location: String
-          tx.pure.string(params.category),    // category: String
-          tx.object("0x6"),                   // clock: &Clock (Object ID cố định của Sui Clock)
+          tx.object(REGISTRY_ID),
+          ...[
+            hash,
+            params.blobId,
+            params.name,
+            params.description,
+            params.location,
+            params.category,
+          ].map((value) => tx.pure.string(value)),
+          tx.object("0x6"),
         ],
       });
-
-      const response = await signAndExecuteTransaction({
-        transaction: tx,
-      });
-
-      const txDigest = response.digest;
-
-      // Chờ transaction hoàn tất và đọc objectChanges
-      const txDetails = await suiClient.waitForTransaction({
-        digest: txDigest,
-        options: {
-          showObjectChanges: true,
-        },
-      });
-
-      // Tìm ProofObject vừa được khởi tạo
-      const createdObject = txDetails.objectChanges?.find(
-        (change) =>
-          change.type === "created" && 
-          change.objectType?.includes("::core::ProofObject")
+      const result = await execute(tx);
+      const event = result.events.find((event) =>
+        isObjectType(
+          event.eventType,
+          `${PACKAGE_ORIGINAL_ID}::core::ProofCreated`,
+        ),
       );
-
-      const proofObjectId =
-        createdObject && createdObject.type === "created"
-          ? createdObject.objectId
-          : "";
-
-      return { txDigest, proofObjectId };
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to create proof";
-      setError(message);
-      throw new Error(message);
+      if (!event) throw new TransactionPendingError(result.digest);
+      let fields;
+      try {
+        fields = ProofCreatedBcs.parse(event.bcs);
+      } catch {
+        throw new TransactionPendingError(result.digest);
+      }
+      const timestamp = Number(fields.created_at);
+      if (
+        !Number.isSafeInteger(timestamp) ||
+        timestamp <= 0 ||
+        fields.hash !== hash ||
+        fields.blob_id !== params.blobId
+      )
+        throw new TransactionPendingError(result.digest);
+      return {
+        txDigest: result.digest,
+        proofObjectId: fields.proof_id,
+        timestamp,
+        ownerAddress: fields.owner,
+      };
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create proof.");
+      throw err;
     } finally {
+      busy.current = false;
       setLoading(false);
     }
   };
-
   return { createProof, loading, error };
 }

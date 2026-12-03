@@ -6,7 +6,7 @@ interface UseWalrusUploadResult {
   blobId: string | null;
   viewUrl: string | null;
   error: string | null;
-  upload: (file: File) => Promise<string | null>;
+  upload: (file: File) => Promise<string>;
   reset: () => void;
 }
 
@@ -16,7 +16,7 @@ export function useWalrusUpload(): UseWalrusUploadResult {
   const [viewUrl, setViewUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const upload = useCallback(async (file: File): Promise<string | null> => {
+  const upload = useCallback(async (file: File): Promise<string> => {
     setUploading(true);
     setError(null);
     setBlobId(null);
@@ -25,14 +25,15 @@ export function useWalrusUpload(): UseWalrusUploadResult {
     try {
       const id = await uploadToWalrus(file);
       const url = getWalrusViewUrl(id);
-      
+
       setBlobId(id);
       setViewUrl(url);
       return id;
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Failed to upload file";
+      const errorMessage =
+        err instanceof Error ? err.message : "Failed to upload file";
       setError(errorMessage);
-      return null;
+      throw new Error(errorMessage);
     } finally {
       setUploading(false);
     }

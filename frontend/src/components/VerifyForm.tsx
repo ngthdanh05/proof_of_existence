@@ -1,170 +1,294 @@
 "use client";
 
-import React, { useState, ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { hashFile } from "@/lib/hash";
-import { useVerifyProof } from "@/hooks/useVerifyProof";
-import { getWalrusViewUrl } from "@/lib/walrus";
+import { normalizeHash } from "@/lib/validation";
+import { NETWORK, explorerUrl } from "@/lib/constants";
+import { downloadWalrusFile, getWalrusViewUrl } from "@/lib/walrus";
+import { useVerifyProof, type VerifyResult } from "@/hooks/useVerifyProof";
 import { ProofData } from "@/types/proof";
+import { RevokeProof } from "./RevokeProof";
 
-export function VerifyForm() {
-  const { verifyByHash, verifyByObjectId, loading } = useVerifyProof();
+export function VerifyForm({
+  initialHash,
+  initialId,
+  initialNetwork,
+}: {
+  initialHash?: string | null;
+  initialId?: string | null;
+  initialNetwork?: string | null;
+}) {
+  const { verifyByHash, verifyByObjectId } = useVerifyProof();
+  const [query, setQuery] = useState("");
+  const [result, setResult] = useState<VerifyResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const request = useRef(0);
 
-  const [activeTab, setActiveTab] = useState<"file" | "hash" | "id">("file");
-  const [inputHash, setInputHash] = useState("");
-  const [inputObjectId, setInputObjectId] = useState("");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const verify = useCallback(
+    async (value: string, expectedHash?: string | null) => {
+      const current = ++request.current;
+      setResult(null);
+      setError(null);
+      setBusy(true);
+      try {
+        const input = value.trim();
+        if (!input) throw new Error("Enter a SHA-256 hash or Proof Object ID.");
+        const response = await (/^0x/i.test(input)
+          ? verifyByObjectId(input)
+          : verifyByHash(input));
+        if (expectedHash) {
+          const hash = normalizeHash(expectedHash);
+          if (response.exists && response.proofData.fileHash !== hash)
+            throw new Error(
+              "The QR link's hash does not match this proof. Verification failed.",
+            );
+        }
+        if (current === request.current) setResult(response);
+      } catch (err) {
+        if (current === request.current)
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Verification failed. Please retry.",
+          );
+      } finally {
+        if (current === request.current) setBusy(false);
+      }
+    },
+    [verifyByHash, verifyByObjectId],
+  );
 
-  const [result, setResult] = useState<{ checked: boolean; exists: boolean; proofData?: ProofData } | null>(null);
+  useEffect(() => {
+    const counter = request;
+    if (initialNetwork && initialNetwork !== NETWORK) {
+      ++request.current;
+      setBusy(false);
+      setResult(null);
+      setError(
+        `This QR link is for ${initialNetwork}; this application is configured for ${NETWORK}.`,
+      );
+      return;
+    }
+    const value = initialId || initialHash;
+    setQuery(value || "");
+    if (value) void verify(value, initialId ? initialHash : null);
+    else {
+      ++request.current;
+      setResult(null);
+      setError(null);
+      setBusy(false);
+    }
+    return () => {
+      ++counter.current;
+    };
+  }, [initialHash, initialId, initialNetwork, verify]);
 
-  const handleFileSelect = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  async function selectFile(file?: File) {
+    const current = ++request.current;
     setResult(null);
-    if (file) {
-      setSelectedFile(file);
-      const computedHash = await hashFile(file);
-      setInputHash(computedHash);
+    setError(null);
+    setQuery("");
+    if (!file) {
+      setBusy(false);
+      return;
     }
-  };
-
-const handleVerify = async (e: React.FormEvent) => {
-  e.preventDefault();
-  setResult(null);
-
-  if (activeTab === "file" || activeTab === "hash") {
-    if (!inputHash) return;
-    const res = await verifyByHash(inputHash);
-    if (res.exists) {
-      setResult({ checked: true, exists: true, proofData: res.proofData });
-    } else {
-      setResult({ checked: true, exists: false });
-    }
-  } else if (activeTab === "id") {
-    if (!inputObjectId) return;
-    const res = await verifyByObjectId(inputObjectId);
-    if (res.exists) {
-      setResult({ checked: true, exists: true, proofData: res.proofData });
-    } else {
-      setResult({ checked: true, exists: false });
+    setBusy(true);
+    try {
+      const hash = await hashFile(file);
+      if (current !== request.current) return;
+      setQuery(hash);
+      await verify(hash);
+    } catch (err) {
+      if (current === request.current) {
+        setError(err instanceof Error ? err.message : "File hashing failed.");
+        setBusy(false);
+      }
     }
   }
-};
 
   return (
-    <div className="w-full max-w-2xl mx-auto p-6 bg-white dark:bg-slate-900 border rounded-xl shadow-sm mt-8">
-      <h2 className="text-xl font-bold mb-4">Verify Proof Authenticity</h2>
+    <div className="space-y-6">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void verify(query);
+        }}
+        className="rounded-xl border p-6 space-y-4 bg-white dark:bg-slate-900"
+      >
+        <label className="block text-sm font-medium">
+          SHA-256 hash or Proof Object ID
+          <input
+            value={query}
+            onChange={(e) => {
+              ++request.current;
+              setQuery(e.target.value);
+              setResult(null);
+              setError(null);
+              setBusy(false);
+            }}
+            placeholder="64-character hash or 0x… object ID"
+            className="mt-2 w-full p-3 border rounded-lg text-sm font-mono dark:bg-slate-800"
+          />
+        </label>
+        <button
+          disabled={busy || !query.trim()}
+          type="submit"
+          className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+        >
+          {busy ? "Verifying…" : "Verify proof"}
+        </button>
+        <label
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            void selectFile(e.dataTransfer.files[0]);
+          }}
+          className="block p-4 border-2 border-dashed rounded-lg text-sm cursor-pointer"
+        >
+          Select or drop a file to verify (maximum 10 MB)
+          <input
+            aria-label="File to verify"
+            type="file"
+            onChange={(e) => void selectFile(e.target.files?.[0])}
+            className="block mt-2 w-full"
+          />
+        </label>
+        <p className="text-xs text-slate-500">
+          Verification hashes your file locally. No file upload or wallet
+          connection is needed.
+        </p>
+      </form>
+      {busy && (
+        <p role="status" className="text-sm">
+          Checking the proof in the Sui {NETWORK} registry…
+        </p>
+      )}
+      {error && (
+        <p
+          role="alert"
+          className="p-4 border border-red-300 rounded-lg text-red-600 break-all"
+        >
+          {error}
+        </p>
+      )}
+      {!busy &&
+        result &&
+        (result.exists ? (
+          <ProofDetails
+            key={result.proofData.id}
+            proof={result.proofData}
+            onRevoked={() => setResult({ exists: false })}
+          />
+        ) : (
+          <p role="status" className="p-5 border rounded-lg">
+            No active proof found in this registry. It may have been revoked or
+            never registered.
+          </p>
+        ))}
+    </div>
+  );
+}
 
-      {/* Tabs Chuyển đổi phương thức Verify */}
-      <div className="flex border-b mb-4">
-        <button
-          onClick={() => { setActiveTab("file"); setResult(null); }}
-          className={`py-2 px-4 text-sm font-medium border-b-2 ${
-            activeTab === "file" ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500"
-          }`}
+function ProofDetails({
+  proof,
+  onRevoked,
+}: {
+  proof: ProofData;
+  onRevoked: () => void;
+}) {
+  const [integrity, setIntegrity] = useState("");
+  const [checking, setChecking] = useState(false);
+  async function checkBlob() {
+    setChecking(true);
+    setIntegrity("");
+    try {
+      const hash = await hashFile(await downloadWalrusFile(proof.blobId));
+      setIntegrity(
+        hash === proof.fileHash
+          ? "Stored file matches the registered SHA-256 hash."
+          : "Integrity check failed: the stored file does not match the registered hash.",
+      );
+    } catch (err) {
+      setIntegrity(
+        err instanceof Error ? err.message : "Could not check stored file.",
+      );
+    } finally {
+      setChecking(false);
+    }
+  }
+  const details = [
+    ["Document name", proof.metadata?.name],
+    ["Category", proof.metadata?.category],
+    ["Description", proof.metadata?.description],
+    ["Location", proof.metadata?.location],
+    ["Proof Object ID", proof.id],
+    ["SHA-256 hash", proof.fileHash],
+    ["Registrant address", proof.owner],
+    ["Registered at", new Date(proof.timestamp).toLocaleString()],
+  ];
+  return (
+    <section
+      aria-label="Verified proof"
+      className="rounded-xl border border-emerald-400 p-6 bg-white dark:bg-slate-900 space-y-4"
+    >
+      <h2 className="text-xl font-bold text-emerald-700">
+        Active proof verified on Sui {NETWORK}
+      </h2>
+      <dl className="space-y-3 text-sm">
+        {details
+          .filter(([, value]) => value)
+          .map(([label, value]) => (
+            <div key={label}>
+              <dt className="font-semibold">{label}</dt>
+              <dd className="break-all font-mono text-xs mt-1">{value}</dd>
+            </div>
+          ))}
+      </dl>
+      {proof.holder && proof.holder !== proof.owner && (
+        <p className="text-sm">
+          Current object holder:{" "}
+          <span className="break-all font-mono">{proof.holder}</span>. The
+          registrant address records the original creator.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-4 text-sm">
+        <a
+          href={explorerUrl("object", proof.id)}
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
         >
-          Re-upload File
-        </button>
-        <button
-          onClick={() => { setActiveTab("hash"); setResult(null); }}
-          className={`py-2 px-4 text-sm font-medium border-b-2 ${
-            activeTab === "hash" ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500"
-          }`}
+          View on Sui explorer
+        </a>
+        <a
+          href={getWalrusViewUrl(proof.blobId)}
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
         >
-          SHA-256 Hash String
-        </button>
+          View public original on Walrus
+        </a>
         <button
-          onClick={() => { setActiveTab("id"); setResult(null); }}
-          className={`py-2 px-4 text-sm font-medium border-b-2 ${
-            activeTab === "id" ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500"
-          }`}
+          type="button"
+          disabled={checking}
+          onClick={checkBlob}
+          className="underline disabled:opacity-50"
         >
-          Proof Object ID
+          {checking ? "Checking stored file…" : "Check stored file integrity"}
         </button>
       </div>
-
-      <form onSubmit={handleVerify} className="space-y-4">
-        {activeTab === "file" && (
-          <div>
-            <label className="block text-sm font-medium mb-1">Select File to Verify</label>
-            <input type="file" onChange={handleFileSelect} className="w-full text-sm" />
-            {inputHash && (
-              <p className="mt-2 text-xs font-mono break-all text-slate-500">
-                Computed Hash: {inputHash}
-              </p>
-            )}
-          </div>
-        )}
-
-        {activeTab === "hash" && (
-          <div>
-            <label className="block text-sm font-medium mb-1">Enter SHA-256 Hash String</label>
-            <input
-              type="text"
-              value={inputHash}
-              onChange={(e) => setInputHash(e.target.value)}
-              placeholder="e.g. 73305bf28d04e377d0e70cf421c7f34170717542bf136c60ea197ba33fb25f4e"
-              className="w-full p-2 border rounded-lg text-sm font-mono dark:bg-slate-800"
-            />
-          </div>
-        )}
-
-        {activeTab === "id" && (
-          <div>
-            <label className="block text-sm font-medium mb-1">Enter Proof Object ID</label>
-            <input
-              type="text"
-              value={inputObjectId}
-              onChange={(e) => setInputObjectId(e.target.value)}
-              placeholder="0x..."
-              className="w-full p-2 border rounded-lg text-sm font-mono dark:bg-slate-800"
-            />
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full py-2.5 px-4 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg text-sm transition"
-        >
-          {loading ? "Verifying on Sui Network..." : "Verify Proof"}
-        </button>
-      </form>
-
-      {/* Hiển thị Kết quả Verify */}
-      {result && result.checked && (
-        <div className="mt-6">
-          {result.exists && result.proofData ? (
-            <div className="p-4 bg-green-50 dark:bg-slate-800 border border-green-200 rounded-lg space-y-2 text-sm break-all">
-              <p className="text-green-700 dark:text-green-400 font-bold text-base">
-                ✅ Proof Verified! Document exists on Sui Network.
-              </p>
-              <p><strong>Proof Object ID:</strong> <span className="font-mono text-xs">{result.proofData.id}</span></p>
-              <p><strong>Owner Address:</strong> <span className="font-mono text-xs">{result.proofData.owner}</span></p>
-              {result.proofData.timestamp > 0 && (
-                <p><strong>Timestamp:</strong> {new Date(result.proofData.timestamp).toLocaleString()}</p>
-              )}
-              {result.proofData.blobId && (
-                <p>
-                  <strong>Walrus Link:</strong>{" "}
-                  <a
-                    href={getWalrusViewUrl(result.proofData.blobId)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-blue-600 underline"
-                  >
-                    View Original File ↗
-                  </a>
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className="p-4 bg-red-50 dark:bg-slate-800 border border-red-200 rounded-lg text-sm">
-              <p className="text-red-700 dark:text-red-400 font-bold">
-                ❌ No Proof Found! This document/hash has not been recorded on Sui.
-              </p>
-            </div>
-          )}
-        </div>
+      {integrity && (
+        <p role="status" className="text-sm">
+          {integrity}
+        </p>
       )}
-    </div>
+      <p className="text-xs text-slate-500">
+        This verifies an active hash registration and its timestamp. It does not
+        establish authorship or legal ownership. Original file availability is
+        checked separately.
+      </p>
+      <RevokeProof proof={proof} onRevoked={onRevoked} />
+    </section>
   );
 }

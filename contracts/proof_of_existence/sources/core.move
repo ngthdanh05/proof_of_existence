@@ -8,6 +8,10 @@ use sui::event;
 // ============ Error Codes ============
 const EHashAlreadyExists: u64 = 0;
 const ENotOwner: u64 = 1;
+const EInvalidHash: u64 = 2;
+const EInvalidMetadata: u64 = 3;
+const EInvalidBlobId: u64 = 4;
+const ERegistryMismatch: u64 = 5;
 
 // ============ Structs (từ Task 1) ============
 public struct ProofMetadata has copy, drop, store {
@@ -43,7 +47,9 @@ public struct ProofRevoked has copy, drop {
 
 // ============ Core Functions ============
 
+// Preserve the published API: creation transfers the certificate to its registrant.
 /// Tạo bằng chứng tồn tại mới (Proof of Existence) cho một content hash.
+#[allow(lint(self_transfer))]
 public fun create_proof(
     registry: &mut ProofRegistry,
     content_hash: String,
@@ -55,6 +61,12 @@ public fun create_proof(
     clock: &Clock,
     ctx: &mut TxContext,
 ) {
+    assert_valid_hash(&content_hash);
+    assert_valid_blob_id(&blob_id);
+    assert!(name.length() > 0 && name.length() <= 256, EInvalidMetadata);
+    assert!(description.length() <= 4096, EInvalidMetadata);
+    assert!(location.length() <= 256 && category.length() <= 64, EInvalidMetadata);
+
     // 1. Đảm bảo hash chưa từng được đăng ký
     assert!(!registry::contains_proof(registry, content_hash), EHashAlreadyExists);
 
@@ -92,7 +104,7 @@ public fun create_proof(
         created_at: timestamp,
     });
 
-    // // 5. Chuyển ProofObject cho sender
+    // 5. Chuyển ProofObject cho sender
     transfer::public_transfer(proof, sender);
 }
 
@@ -114,6 +126,12 @@ public fun get_proof_id(registry: &ProofRegistry, content_hash: String): Option<
 public fun revoke_proof(registry: &mut ProofRegistry, proof: ProofObject, ctx: &TxContext) {
     // 1. Chỉ owner mới được revoke
     assert!(tx_context::sender(ctx) == proof.owner, ENotOwner);
+
+    assert!(
+        registry::contains_proof(registry, proof.hash) &&
+        registry::borrow_proof_id(registry, proof.hash) == object::id(&proof),
+        ERegistryMismatch,
+    );
 
     let ProofObject {
         id,
@@ -156,4 +174,31 @@ public fun proof_blob_id(proof: &ProofObject): String {
 
 public fun proof_created_at(proof: &ProofObject): u64 {
     proof.created_at
+}
+
+/// Require one canonical lowercase SHA-256 representation to prevent alias hashes.
+fun assert_valid_hash(hash: &String) {
+    let bytes = hash.as_bytes();
+    assert!(bytes.length() == 64, EInvalidHash);
+    let mut i = 0;
+    while (i < bytes.length()) {
+        let c = bytes[i];
+        assert!((c >= 48 && c <= 57) || (c >= 97 && c <= 102), EInvalidHash);
+        i = i + 1;
+    };
+}
+
+fun assert_valid_blob_id(blob_id: &String) {
+    let bytes = blob_id.as_bytes();
+    assert!(bytes.length() == 43, EInvalidBlobId);
+    let mut i = 0;
+    while (i < bytes.length()) {
+        let c = bytes[i];
+        assert!(
+            (c >= 48 && c <= 57) || (c >= 65 && c <= 90) ||
+            (c >= 97 && c <= 122) || c == 45 || c == 95,
+            EInvalidBlobId,
+        );
+        i = i + 1;
+    };
 }

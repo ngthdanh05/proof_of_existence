@@ -1,0 +1,19 @@
+{
+  "url": "https://instant-cygnus-se5nj4d.tmp.now/",
+  "checkedAt": "2026-12-03T05:11:38.512Z",
+  "lighthouseVersion": "13.7.0",
+  "formFactor": "mobile",
+  "scores": {
+    "performance": 97,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "agentic-browsing": 100
+  },
+  "metrics": {
+    "first-contentful-paint": "1.0\u00a0s",
+    "largest-contentful-paint": "1.0\u00a0s",
+    "total-blocking-time": "190\u00a0ms",
+    "cumulative-layout-shift": "0"
+  }
+}

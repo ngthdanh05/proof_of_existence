@@ -1,0 +1,33 @@
+{
+  "network": "testnet",
+  "legacyUpgrade": {
+    "digest": "7pK8GS2PtbVznXYtdMCxpsVYLJugJyP7XV9oi3YDm7cN",
+    "packageId": "0x84c7cd93a47e885e171de5604b947c713aa542031733e95fe227b86242d96f7b",
+    "originalPackageId": "0xf79058052c5852464fb6b3eef5e0ae6b24c2c4a4a504a55e151645a7af86f836",
+    "registryId": "0x426e5a86a289141dfadcfa0fd3ba3f716951acf52e9c7b93f45f876dce767890",
+    "version": 2,
+    "status": "success",
+    "gas": {
+      "computationCost": "1041000000",
+      "storageCost": "26797600",
+      "storageRebate": "1633837",
+      "nonRefundableStorageFee": "163"
+    }
+  },
+  "activeDeployment": {
+    "digest": "GwRxsksxGYK4LTQxCypefkWPhQsAuFunJ6B2xaiBHpE4",
+    "packageId": "0xa50c95939a1e1c546ba68d8dd8f0edb491649c1160b8d51c9c773a591a27bfc5",
+    "originalPackageId": "0xa50c95939a1e1c546ba68d8dd8f0edb491649c1160b8d51c9c773a591a27bfc5",
+    "registryId": "0x3c4e5863944f0dd69bc4afffefadd82900c57998f5bf5f86daadb0aad912f8b5",
+    "upgradeCap": "0x479160a806d6761af72973a1cbb2c9c76cea65009efadf70764521f7097f0a4f",
+    "version": 1,
+    "status": "success",
+    "gas": {
+      "computationCost": "1041000000",
+      "storageCost": "28515200",
+      "storageRebate": "0",
+      "nonRefundableStorageFee": "0"
+    },
+    "reason": "Fresh origin isolates the validated registry from callable legacy package versions; legacy registry had zero active proofs."
+  }
+}

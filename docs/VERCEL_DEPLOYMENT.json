@@ -1,0 +1,9 @@
+{
+  "id": "dpl_ADkjXdkNiyjUzZYvMeaPnBu1p8VU",
+  "url": "https://instant-cygnus-se5nj4d.tmp.now",
+  "readyState": "READY",
+  "target": "production",
+  "expiresAt": 1796278210171,
+  "expiresAtBangkok": "2026-12-03T13:10:10.171000+07:00",
+  "kind": "temporary production deployment; must be claimed to persist"
+}

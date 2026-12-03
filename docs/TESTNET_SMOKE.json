@@ -1,0 +1,22 @@
+{
+  "checkedAt": "2026-12-03T05:04:52.835Z",
+  "network": "testnet",
+  "packageId": "0xa50c95939a1e1c546ba68d8dd8f0edb491649c1160b8d51c9c773a591a27bfc5",
+  "originalPackageId": "0xa50c95939a1e1c546ba68d8dd8f0edb491649c1160b8d51c9c773a591a27bfc5",
+  "registryId": "0x3c4e5863944f0dd69bc4afffefadd82900c57998f5bf5f86daadb0aad912f8b5",
+  "signer": "0xec55d2e50bd15f89f8ae4a897976d1e3dab826e00f6dedcda8d79b62a8ea2b18",
+  "initialActiveProofs": 0,
+  "hash": "9cd3461be6908326d43a4c399d6bfe9a72ade84258afd10d95a858672cba6425",
+  "walrusUpload": "reused previously uploaded sample",
+  "blobId": "_u_NUhqkSG66_2M7Qa6wdU80Vk-n4qanB7564ai253Q",
+  "walrusIntegrity": "passed",
+  "newHashValidation": "abort 2 confirmed on active package (simulation)",
+  "createDigest": "DJPBE3epeWhMS6RKdbrmccqcoM2D2CjtEtLPQ7Cx3Pb7",
+  "proofId": "0xda454f2383ce449d85672e3b8222c4582992f8e390938b889f57254542fdfbe7",
+  "verify": "passed",
+  "duplicateValidation": "abort 0 confirmed (simulation)",
+  "revokeDigest": "3kCvigafWMfoGy3DCfpeWjVPjde9EA1F43QL3ZJAWng7",
+  "finalActiveProofs": 0,
+  "revoke": "passed",
+  "status": "passed"
+}

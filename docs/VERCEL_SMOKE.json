@@ -1,0 +1,12 @@
+{
+  "checkedAt": "2026-12-03T05:11:38.271Z",
+  "url": "https://instant-cygnus-se5nj4d.tmp.now",
+  "homeStatus": 200,
+  "liveRegistryStats": "passed",
+  "liveHashLookup": "passed",
+  "localSHA256": "passed",
+  "mobileOverflow": false,
+  "pageErrors": [],
+  "registryId": "0x3c4e5863944f0dd69bc4afffefadd82900c57998f5bf5f86daadb0aad912f8b5",
+  "activeDeploymentBinding": "passed"
+}

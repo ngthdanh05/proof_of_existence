@@ -1,0 +1,68 @@
+# Dependencies and package-manager caches
+node_modules/
+.pnp
+.pnp.*
+.npm/
+.pnpm-store/
+.yarn/*
+!.yarn/patches/
+!.yarn/plugins/
+!.yarn/releases/
+!.yarn/versions/
+
+# Next.js and generated build output
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Hosting state and generated deployments
+.vercel/
+
+# Tests, coverage, and Move execution traces
+coverage/
+.nyc_output/
+playwright-report/
+playwright/.cache/
+blob-report/
+test-results/
+traces/
+.trace
+.coverage*
+Pub.*.toml
+
+# Local environment files; keep public templates versioned
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Private signing material
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+sui.keystore
+sui.keystore.*
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# Personal editor and OS files
+.idea/
+*.iml
+.vscode/*.local.json
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Keep dependency locks and publication metadata tracked:
+# frontend/package-lock.json, contracts/**/Move.lock, contracts/**/Published.toml

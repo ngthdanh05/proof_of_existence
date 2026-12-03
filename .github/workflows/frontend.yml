@@ -6,7 +6,8 @@ on:
     paths: ['frontend/**', '.github/workflows/frontend.yml']
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Playwright 1.58.2 supports Ubuntu 24.04, not the moving ubuntu-latest image.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: frontend

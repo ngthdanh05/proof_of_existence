@@ -50,7 +50,11 @@ public fun registry_total(registry: &ProofRegistry): u64
 | Abort constant | Code | Meaning |
 | --- | ---: | --- |
 | `EHashAlreadyExists` | `0` | A proof with this hash is already registered |
-| `ENotOwner` | `1` | The sender is not the proof object's owner |
+| `ENotOwner` | `1` | The sender is not the recorded registrant |
+| `EInvalidHash` | `2` | Hash is not exactly 64 lowercase hexadecimal bytes |
+| `EInvalidMetadata` | `3` | Empty name or metadata exceeds UTF-8 byte bounds |
+| `EInvalidBlobId` | `4` | Blob ID is not 43 base64url characters |
+| `ERegistryMismatch` | `5` | This registry does not map the hash to this exact proof object |
 
 ## Build and Test
 
@@ -66,8 +70,8 @@ sui move test
 The examples below assume the active Sui CLI environment is the same network as the package and registry, the active address has gas, and the shell variables are set:
 
 ```bash
-export PACKAGE_ID=0x56a51cb422b069f443ff2e5157584f3235e3ad6f2018b051183c0d2c7c542a9e
-export REGISTRY_ID=0x68e1db437480f79f88f1883750fef0eca4983c9bf736af84ec57b3e4e08f4dfc
+export PACKAGE_ID=0xa50c95939a1e1c546ba68d8dd8f0edb491649c1160b8d51c9c773a591a27bfc5
+export REGISTRY_ID=0x3c4e5863944f0dd69bc4afffefadd82900c57998f5bf5f86daadb0aad912f8b5
 export HASH=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 ```
 
@@ -125,3 +129,13 @@ sui client ptb --dev-inspect \
 ```
 
 Use the IDs and Walrus blob ID from your deployment/upload rather than the example values. The testnet registry and package defaults are also listed in the root README and `frontend/src/lib/constants.ts`.
+
+## Validation and ownership semantics
+
+Names must contain 1–256 UTF-8 bytes; descriptions at most 4096, locations at most 256, and categories at most 64. The frontend also rejects whitespace-only names. Hashes use one canonical lowercase SHA-256 representation. Blob IDs are checked for shape, not on-chain Walrus certification or correspondence to the provided hash.
+
+`owner` records the original registrant. To preserve the published data model, `ProofObject` retains `key, store` and is transferable by Sui's public transfer API. Transferring the object does not rewrite its recorded registrant. Revocation requires both possession of the object and a sender matching the recorded registrant; return a transferred object to the registrant before revoking. The UI displays the holder separately when different and exposes revocation only to the eligible registrant.
+
+Revocation also verifies the registry's exact hash-to-ID association. This prevents deleting an unrelated mapping when another registry is supplied. Revoking a proof permits a new registration of the same hash, while historical transactions/events remain visible.
+
+Source changes require deployment or an authorized package upgrade. The struct layouts, abilities, public signatures, and original error codes remain unchanged. Existing proofs are not retroactively validated by new create guards. The frontend accepts separate executable/original package addresses for upgrades. Confirm upgrade compatibility with the deployment owner's capability and CLI before sending an upgrade transaction; no upgrade is performed by local builds/tests.

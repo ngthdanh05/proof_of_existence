@@ -2,7 +2,9 @@
 
 > **Project Codename**: `proof-of-existence`
 > **Created**: 2026-08-31
-> **Status**: 🟡 Planning
+> **Status**: Đã rà soát và bổ sung triển khai ngày 2026-12-03; contract sạch đã triển khai testnet và luồng CLI ký thật đã pass; còn kiểm tra extension/camera trên URL hosting cuối cùng.
+>
+> Xem [REVIEW.md](REVIEW.md) để biết lỗi đã sửa, kết quả kiểm thử và giới hạn xác minh. Các checkbox thiết kế bên dưới không thay thế bằng chứng kiểm thử thực tế. Proof xác nhận một địa chỉ đã đăng ký hash tại một thời điểm; không tự chứng minh quyền tác giả hay quyền sở hữu pháp lý.
 
 ---
 
@@ -17,7 +19,7 @@ Xây dựng hệ thống cho phép người dùng **chứng minh một tài li�
 | Layer              | Công nghệ                                      |
 | ------------------ | ----------------------------------------------- |
 | Smart Contract     | **Sui Move** (Move 2024 Edition)                |
-| Decentralized Storage | **Walrus** (fallback: IPFS)                  |
+| Decentralized Storage | **Walrus** (IPFS fallback chưa triển khai)                  |
 | Frontend           | **React / Next.js** + `@mysten/dapp-kit` + `@mysten/sui` |
 | Cryptography       | **SHA-256** (client-side hashing)               |
 | QR Code            | `qrcode.react` hoặc `qrcode`                   |
@@ -546,7 +548,7 @@ proof-of-existence/
 - [x] Landing page hiển thị đẹp trên desktop và mobile
 - [x] Navigation flow mượt mà giữa các trang
 - [x] Tất cả loading/error states được handle
-- [x] Lighthouse performance score ≥ 80
+- [x] Lighthouse performance score ≥ 80 — đã đo URL Vercel: Performance 97, Accessibility/Best Practices/SEO 100
 
 ---
 
@@ -579,7 +581,7 @@ proof-of-existence/
 
 **Definition of Done (DoD)**:
 - [x] Contract deployed thành công trên Sui testnet
-- [x] Tất cả E2E scenarios pass
+- [x] Luồng CLI ký thật create/verify/revoke và storage integrity đã pass; browser regression 39 cases pass. Extension ví và camera thiết bị thật vẫn cần kiểm tra.
 - [x] `PACKAGE_ID` và `REGISTRY_ID` được cập nhật trong code
 - [x] README.md có hướng dẫn setup và chạy project
 
@@ -659,3 +661,16 @@ graph TD
 | QR code chứa quá nhiều data | Low | Chỉ encode URL verify, không encode toàn bộ data |
 
 ---
+
+
+## 7. Kết quả rà soát triển khai (2026-12-03)
+
+- Chuyển từ JSON-RPC cũ sang Sui SDK 3 + gRPC-web và dApp Kit React mới; endpoint public đã được kiểm tra đọc thật.
+- Giữ layout/abilities/signature contract đã publish; thêm kiểm tra SHA-256 chuẩn, Blob ID, giới hạn metadata và đúng registry khi revoke.
+- Dùng BCS để đọc registry/proof/event; xác minh đúng package/type và membership, phân biệt lỗi RPC với không tồn tại.
+- Dùng chung FileUploader/VerifyForm trong route thật; hoàn thiện metadata, chống race khi chọn file, kiểm tra trùng trước upload, xử lý từ chối ký và giao dịch chưa rõ trạng thái.
+- Bổ sung thu hồi qua UI, timestamp on-chain cho certificate, in/lưu PDF, tải QR PNG và kiểm tra hash file lấy từ Walrus.
+- Yêu cầu Node.js 22+; dùng `@mysten/dapp-kit-react` thay cho package `@mysten/dapp-kit` trong các ví dụ cũ phía trên.
+- Đã upgrade kiểm chứng và publish deployment sạch; đã có CLI ký thật và 39 tests trên Chromium/Firefox/WebKit; chưa kiểm tra thiết bị Safari/iOS/Android và extension ví thật, chưa bổ sung IPFS hoặc gia hạn lưu trữ tự động.
+
+- Frontend Vercel đã online; URL/expiry ghi trong `VERCEL_DEPLOYMENT.json`. Cần người dùng claim project để giữ lâu dài.

@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SuiProof frontend
 
-## Getting Started
+Next.js 15, React 18, Sui SDK 3 and the current `@mysten/dapp-kit-react`. Sui reads and transaction submission use gRPC-web. The deprecated JSON-RPC client is no longer used.
 
-First, run the development server:
+Requires Node.js 22+ and npm. From this directory:
 
 ```bash
+npm ci
+# Optional: copy .env.example to .env.local and change public deployment settings.
+npm run check:deployment
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. Connect a Sui-compatible wallet to create or revoke a proof. Verification needs no wallet. Files are limited to 10 MB. Creation uploads the original publicly to Walrus; verification computes SHA-256 locally.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`check:deployment` reads `.env`, then `.env.local`, validates the registry type and decodes its BCS data, and checks that the configured package exposes `core::create_proof`. It performs no transactions. Next.js also supports environment-specific files such as `.env.development.local`; if using those, pass the same values to the check command through the shell.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm audit
+npx playwright install --with-deps chromium firefox webkit
+npm run test:e2e -- --workers=2
+```
 
-## Learn More
+Browser tests start an isolated production build/server on port 3100 with fixed test deployment settings. They exercise the actual UI and wallet-standard integration using a test wallet and protobuf gRPC responses, without spending SUI or uploading files to a real service. `test-results/` contains traces after failures. The suite runs on Chromium, Firefox and WebKit (39 cases). These tests do not replace an extension-wallet smoke test or physical mobile-device checks.
 
-To learn more about Next.js, take a look at the following resources:
+`src/lib/bcs.ts` must match Move field order exactly. `NEXT_PUBLIC_PACKAGE_ID` selects the executable package; `NEXT_PUBLIC_PACKAGE_ORIGINAL_ID` identifies the origin of types/events after an upgrade. Public gRPC endpoints and Walrus publishers can rate-limit requests; configure your own production services as needed.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+See [the root README](../README.md) for deployment configuration and [the review](../docs/REVIEW.md) for findings and remaining deployment checks.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## Deploy on Vercel
+The active clean testnet deployment and real CLI-signed create/revoke evidence are recorded in [DEPLOYMENT.md](../docs/DEPLOYMENT.md). To repeat the live smoke (public upload and test-SUI transactions), use a compatible CLI:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+SUI_BIN="$HOME/.local/bin/sui-testnet-1.85.2" npm run smoke:live
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+For Vercel, set project Root Directory to `frontend`; see [VERCEL.md](../docs/VERCEL.md). Local `.env` files are excluded from deployment uploads.
